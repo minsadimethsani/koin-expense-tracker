@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Image, Modal, StyleSheet, Text, View } from 'react-native';
+import { Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
   FadeIn,
@@ -10,28 +10,42 @@ import Animated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
-import { ReceiptText, Sparkles } from 'lucide-react-native';
+import { AlertTriangle, ReceiptText, Sparkles, X } from 'lucide-react-native';
+import { ExtractionResult } from '../services/receiptExtractor';
 import { COLORS, RADII, SPACING } from '../theme/tokens';
 
 const SCAN_STEPS = [
-  'Reading receipt image...',
-  'Detecting merchant & date...',
-  'Extracting line items...',
+  'Reading your receipt...',
+  'Checking bill details...',
+  'Listing your items...',
 ];
+
+export interface ScanErrorState {
+  mode: ExtractionResult['mode'];
+  message: string;
+}
 
 interface ScanningOverlayProps {
   visible: boolean;
   receiptUri?: string;
+  error?: ScanErrorState | null;
+  onDismissError?: () => void;
+  onUseSample?: () => void;
 }
 
-export function ScanningOverlay({ visible, receiptUri }: ScanningOverlayProps) {
+export function ScanningOverlay({
+  visible,
+  receiptUri,
+  error,
+  onDismissError,
+  onUseSample,
+}: ScanningOverlayProps) {
   const [stepIndex, setStepIndex] = useState(0);
   const scanY = useSharedValue(0);
   const pulse = useSharedValue(1);
 
   useEffect(() => {
-    if (!visible) {
-      setStepIndex(0);
+    if (!visible || error) {
       return;
     }
 
@@ -53,14 +67,16 @@ export function ScanningOverlay({ visible, receiptUri }: ScanningOverlayProps) {
       true
     );
 
+    const t0 = setTimeout(() => setStepIndex(0), 0);
     const t1 = setTimeout(() => setStepIndex(1), 500);
     const t2 = setTimeout(() => setStepIndex(2), 1050);
 
     return () => {
+      clearTimeout(t0);
       clearTimeout(t1);
       clearTimeout(t2);
     };
-  }, [visible, scanY, pulse]);
+  }, [visible, error, scanY, pulse]);
 
   const beamStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: scanY.value }],
@@ -70,11 +86,34 @@ export function ScanningOverlay({ visible, receiptUri }: ScanningOverlayProps) {
     transform: [{ scale: pulse.value }],
   }));
 
+  const errorTitle =
+    error?.mode === 'offline-blocked' ? 'Scanner Unavailable' : 'Not a Receipt';
+
   return (
-    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      statusBarTranslucent
+      onRequestClose={() => {
+        if (error && onDismissError) {
+          onDismissError();
+        }
+      }}
+    >
       <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(150)} style={styles.backdrop}>
         <View style={styles.card}>
-          <View style={styles.previewFrame}>
+          {error && onDismissError && (
+            <Pressable
+              onPress={onDismissError}
+              hitSlop={12}
+              accessibilityLabel="Close"
+              style={({ pressed }) => [styles.closeBtn, pressed && styles.pressed]}
+            >
+              <X size={20} color={COLORS.textSecondary} />
+            </Pressable>
+          )}
+          <View style={[styles.previewFrame, error && styles.previewFrameError]}>
             {receiptUri ? (
               <Image source={{ uri: receiptUri }} style={styles.previewImage} resizeMode="cover" />
             ) : (
@@ -82,16 +121,48 @@ export function ScanningOverlay({ visible, receiptUri }: ScanningOverlayProps) {
                 <ReceiptText size={44} color={COLORS.accentDark} strokeWidth={1.8} />
               </Animated.View>
             )}
-            <Animated.View style={[styles.scanBeam, beamStyle]} />
+            {!error && <Animated.View style={[styles.scanBeam, beamStyle]} />}
           </View>
 
-          <View style={styles.badgeRow}>
-            <Sparkles size={15} color={COLORS.accentDark} />
-            <Text style={styles.badgeText}>KOIN SMART SCAN</Text>
-          </View>
+          {error ? (
+            <>
+              <View style={styles.errorBadgeRow}>
+                <AlertTriangle size={14} color={COLORS.danger} />
+                <Text style={styles.errorBadgeText}>PLEASE CHECK PHOTO</Text>
+              </View>
 
-          <Text style={styles.title}>Extracting Receipt</Text>
-          <Text style={styles.subtitle}>{SCAN_STEPS[stepIndex]}</Text>
+              <Text style={styles.title}>{errorTitle}</Text>
+              <Text style={styles.errorMessage}>{error.message}</Text>
+
+              <View style={styles.errorActions}>
+                <Pressable
+                  onPress={onDismissError}
+                  style={({ pressed }) => [styles.primaryErrorBtn, pressed && styles.pressed]}
+                >
+                  <Text style={styles.primaryErrorBtnText}>Try Another Photo</Text>
+                </Pressable>
+
+                {onUseSample && (
+                  <Pressable
+                    onPress={onUseSample}
+                    style={({ pressed }) => [styles.secondaryErrorBtn, pressed && styles.pressed]}
+                  >
+                    <Text style={styles.secondaryErrorBtnText}>Use Sample Receipt</Text>
+                  </Pressable>
+                )}
+              </View>
+            </>
+          ) : (
+            <>
+              <View style={styles.badgeRow}>
+                <Sparkles size={15} color={COLORS.accentDark} />
+                <Text style={styles.badgeText}>KOIN SMART SCAN</Text>
+              </View>
+
+              <Text style={styles.title}>Extracting Receipt</Text>
+              <Text style={styles.subtitle}>{SCAN_STEPS[stepIndex]}</Text>
+            </>
+          )}
         </View>
       </Animated.View>
     </Modal>
@@ -108,13 +179,26 @@ const styles = StyleSheet.create({
   },
   card: {
     width: '100%',
-    maxWidth: 320,
+    maxWidth: 330,
     backgroundColor: COLORS.surface,
     borderRadius: RADII.xl,
     padding: SPACING.xxl,
     alignItems: 'center',
     borderWidth: 1,
     borderColor: COLORS.border,
+    position: 'relative',
+  },
+  closeBtn: {
+    position: 'absolute',
+    top: SPACING.md,
+    right: SPACING.md,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: COLORS.surfaceSubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 2,
   },
   previewFrame: {
     width: 112,
@@ -127,6 +211,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: SPACING.lg,
+  },
+  previewFrameError: {
+    borderColor: COLORS.danger,
+    borderWidth: 1.5,
   },
   previewImage: {
     width: '100%',
@@ -169,15 +257,70 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
     color: COLORS.accentDark,
   },
+  errorBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: COLORS.dangerSoft,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: RADII.pill,
+    marginBottom: SPACING.sm,
+  },
+  errorBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.8,
+    color: COLORS.danger,
+  },
   title: {
     fontSize: 18,
     fontWeight: '700',
     color: COLORS.textPrimary,
-    marginBottom: 4,
+    marginBottom: 6,
+    textAlign: 'center',
   },
   subtitle: {
     fontSize: 14,
     color: COLORS.textSecondary,
     textAlign: 'center',
+  },
+  errorMessage: {
+    fontSize: 13.5,
+    color: COLORS.textSecondary,
+    textAlign: 'center',
+    lineHeight: 19,
+    marginBottom: SPACING.xl,
+  },
+  errorActions: {
+    width: '100%',
+    gap: SPACING.sm,
+  },
+  primaryErrorBtn: {
+    height: 44,
+    borderRadius: RADII.md,
+    backgroundColor: COLORS.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  primaryErrorBtnText: {
+    fontSize: 14.5,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  secondaryErrorBtn: {
+    height: 42,
+    borderRadius: RADII.md,
+    backgroundColor: COLORS.surfaceMuted,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  secondaryErrorBtnText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+  },
+  pressed: {
+    opacity: 0.8,
   },
 });

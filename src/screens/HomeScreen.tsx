@@ -44,21 +44,27 @@ export function HomeScreen() {
 
         <Text style={[TYPOGRAPHY.sectionTitle, styles.sectionTitle]}>Latest Entries</Text>
         <View style={[styles.listCard, CARD_SHADOW]}>
-          {expenses.slice(0, 3).map((exp, idx) => (
-            <View key={exp.id}>
-              <View style={styles.row}>
-                <CategoryBadge category={exp.category} size={40} />
-                <View style={styles.rowInfo}>
-                  <Text style={styles.rowMerchant}>{exp.merchantName}</Text>
-                  <Text style={styles.rowCat}>{exp.category}</Text>
-                </View>
-                <Text style={[styles.rowAmount, TYPOGRAPHY.tabularNums]}>
-                  {formatCurrency(exp.totalCents)}
-                </Text>
-              </View>
-              {idx < Math.min(expenses.length, 3) - 1 && <View style={styles.divider} />}
+          {expenses.length === 0 ? (
+            <View style={styles.emptyWrap}>
+              <Text style={styles.emptyText}>No expenses recorded yet.</Text>
             </View>
-          ))}
+          ) : (
+            expenses.slice(0, 3).map((exp, idx) => (
+              <View key={exp.id}>
+                <View style={styles.row}>
+                  <CategoryBadge category={exp.category} size={40} />
+                  <View style={styles.rowInfo}>
+                    <Text style={styles.rowMerchant}>{exp.merchantName}</Text>
+                    <Text style={styles.rowCat}>{exp.category}</Text>
+                  </View>
+                  <Text style={[styles.rowAmount, TYPOGRAPHY.tabularNums]}>
+                    {formatCurrency(exp.totalCents)}
+                  </Text>
+                </View>
+                {idx < Math.min(expenses.length, 3) - 1 && <View style={styles.divider} />}
+              </View>
+            ))
+          )}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -159,5 +165,13 @@ const styles = StyleSheet.create({
   divider: {
     height: 1,
     backgroundColor: COLORS.borderSubtle,
+  },
+  emptyWrap: {
+    paddingVertical: SPACING.xl,
+    alignItems: 'center',
+  },
+  emptyText: {
+    fontSize: 14,
+    color: COLORS.textSecondary,
   },
 });

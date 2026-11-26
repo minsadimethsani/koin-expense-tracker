@@ -37,30 +37,36 @@ export function InsightsScreen() {
           </Text>
 
           <View style={styles.bars}>
-            {breakdown.map((row) => {
-              const barColor = CATEGORY_STYLES[row.category]?.fg ?? COLORS.accent;
-              return (
-                <View key={row.category} style={styles.barRow}>
-                  <View style={styles.barTop}>
-                    <View style={styles.barLeft}>
-                      <CategoryBadge category={row.category} size={32} />
-                      <Text style={styles.catLabel}>{row.category}</Text>
+            {breakdown.length === 0 ? (
+              <Text style={styles.emptyText}>
+                Scan your first receipt to see spending insights by category.
+              </Text>
+            ) : (
+              breakdown.map((row) => {
+                const barColor = CATEGORY_STYLES[row.category]?.fg ?? COLORS.accent;
+                return (
+                  <View key={row.category} style={styles.barRow}>
+                    <View style={styles.barTop}>
+                      <View style={styles.barLeft}>
+                        <CategoryBadge category={row.category} size={32} />
+                        <Text style={styles.catLabel}>{row.category}</Text>
+                      </View>
+                      <Text style={[styles.catAmount, TYPOGRAPHY.tabularNums]}>
+                        {formatCurrency(row.totalCents)} ({row.pct}%)
+                      </Text>
                     </View>
-                    <Text style={[styles.catAmount, TYPOGRAPHY.tabularNums]}>
-                      {formatCurrency(row.totalCents)} ({row.pct}%)
-                    </Text>
+                    <View style={styles.track}>
+                      <View
+                        style={[
+                          styles.fill,
+                          { width: `${Math.max(row.pct, 4)}%`, backgroundColor: barColor },
+                        ]}
+                      />
+                    </View>
                   </View>
-                  <View style={styles.track}>
-                    <View
-                      style={[
-                        styles.fill,
-                        { width: `${Math.max(row.pct, 4)}%`, backgroundColor: barColor },
-                      ]}
-                    />
-                  </View>
-                </View>
-              );
-            })}
+                );
+              })
+            )}
           </View>
         </View>
       </ScrollView>
@@ -136,5 +142,10 @@ const styles = StyleSheet.create({
   fill: {
     height: '100%',
     borderRadius: 4,
+  },
+  emptyText: {
+    fontSize: 14,
+    color: COLORS.textSecondary,
+    lineHeight: 20,
   },
 });

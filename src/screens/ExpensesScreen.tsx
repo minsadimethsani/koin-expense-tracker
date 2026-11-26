@@ -17,12 +17,12 @@ import { Camera, CheckCircle2, Image as ImageIcon, Plus, ReceiptText } from 'luc
 
 import { CategoryBadge } from '../components/CategoryBadge';
 import { SampleReceiptModal } from '../components/SampleReceiptModal';
-import { ScanningOverlay } from '../components/ScanningOverlay';
+import { ScanErrorState, ScanningOverlay } from '../components/ScanningOverlay';
 import { useExpenses } from '../context/ExpenseContext';
 import { RootStackParamList } from '../navigation/types';
 import {
-  extractReceiptFromImage,
-  SampleReceiptPreset,
+  extractReceipt,
+  SampleReceiptOption,
 } from '../services/receiptExtractor';
 import { CARD_SHADOW, COLORS, RADII, SPACING, TYPOGRAPHY } from '../theme/tokens';
 import { Expense } from '../types/expense';
@@ -36,6 +36,7 @@ export function ExpensesScreen() {
 
   const [isScanning, setIsScanning] = useState(false);
   const [scanningUri, setScanningUri] = useState<string | undefined>(undefined);
+  const [scanError, setScanError] = useState<ScanErrorState | null>(null);
   const [scanModalVisible, setScanModalVisible] = useState(false);
 
   useEffect(() => {
@@ -48,21 +49,47 @@ export function ExpensesScreen() {
     uri?: string;
     base64?: string | null;
     mimeType?: string;
-    preset?: SampleReceiptPreset;
+    preset?: SampleReceiptOption;
   }) => {
+    setScanError(null);
     setScanningUri(options.uri);
     setIsScanning(true);
-    try {
-      const extracted = await extractReceiptFromImage(options);
-      setIsScanning(false);
-      navigation.navigate('ReviewReceipt', { extracted });
-    } catch {
-      setIsScanning(false);
-      Alert.alert(
-        'Extraction Failed',
-        'Could not read the receipt. Please try again or use a sample receipt.'
-      );
+
+    const result = options.preset
+      ? await extractReceipt(undefined, {
+          isSamplePreset: true,
+          sampleType: options.preset.sampleType,
+        })
+      : await extractReceipt(options.uri, {
+          base64: options.base64,
+          mimeType: options.mimeType,
+        });
+
+    if (!result.isReceipt) {
+      setScanError({
+        mode: result.mode,
+        message:
+          result.rejectionReason ||
+          "This doesn't look like a receipt or bill. Please try another photo.",
+      });
+      return;
     }
+
+    setIsScanning(false);
+    navigation.navigate('ReviewReceipt', {
+      extracted: {
+        merchantName: result.merchantName,
+        date: result.date,
+        category: result.category,
+        items: result.items.map((item) => ({
+          id: item.id,
+          name: item.name,
+          priceCents: Math.round(item.price * 100),
+        })),
+        receiptUri: options.uri,
+        source: result.mode === 'live-api' ? 'live-api' : 'simulated',
+      },
+    });
   };
 
   const handleCamera = async () => {
@@ -125,7 +152,7 @@ export function ExpensesScreen() {
     }
   };
 
-  const handleSelectPreset = async (preset: SampleReceiptPreset) => {
+  const handleSelectPreset = async (preset: SampleReceiptOption) => {
     await runExtraction({ preset });
   };
 
@@ -212,6 +239,18 @@ export function ExpensesScreen() {
     </View>
   );
 
+  const renderEmptyActivity = () => (
+    <View style={[styles.emptyCard, CARD_SHADOW]}>
+      <View style={styles.emptyIconWrap}>
+        <ReceiptText size={22} color={COLORS.textSecondary} strokeWidth={1.8} />
+      </View>
+      <Text style={styles.emptyTitle}>No expenses yet</Text>
+      <Text style={styles.emptySubtitle}>
+        Upload or snap a bill above to review and save your first expense.
+      </Text>
+    </View>
+  );
+
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <FlatList
@@ -219,6 +258,7 @@ export function ExpensesScreen() {
         keyExtractor={(item) => item.id}
         renderItem={renderExpenseRow}
         ListHeaderComponent={ListHeader}
+        ListEmptyComponent={renderEmptyActivity}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
       />
@@ -231,7 +271,20 @@ export function ExpensesScreen() {
         onClose={() => setScanModalVisible(false)}
       />
 
-      <ScanningOverlay visible={isScanning} receiptUri={scanningUri} />
+      <ScanningOverlay
+        visible={isScanning}
+        receiptUri={scanningUri}
+        error={scanError}
+        onDismissError={() => {
+          setIsScanning(false);
+          setScanError(null);
+        }}
+        onUseSample={() => {
+          setIsScanning(false);
+          setScanError(null);
+          setScanModalVisible(true);
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -374,6 +427,36 @@ const styles = StyleSheet.create({
     height: 1,
     backgroundColor: COLORS.border,
     marginLeft: 56,
+  },
+  emptyCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADII.xl,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingVertical: SPACING.xxl,
+    paddingHorizontal: SPACING.xl,
+    alignItems: 'center',
+  },
+  emptyIconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: COLORS.surfaceSubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: SPACING.md,
+  },
+  emptyTitle: {
+    fontSize: 15.5,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    marginBottom: 4,
+  },
+  emptySubtitle: {
+    fontSize: 13.5,
+    color: COLORS.textSecondary,
+    textAlign: 'center',
+    lineHeight: 19,
   },
   pressed: {
     opacity: 0.78,

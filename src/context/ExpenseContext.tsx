@@ -2,59 +2,6 @@ import React, { createContext, useCallback, useContext, useMemo, useState } from
 import { Expense, ExpenseCategory, LineItem } from '../types/expense';
 import { sumItemsCents } from '../utils/currency';
 
-const INITIAL_EXPENSES: Expense[] = [
-  {
-    id: 'exp-1',
-    merchantName: 'Cafe Kumbuk',
-    date: 'Nov 26, 2026',
-    timestampLabel: 'Today, 10:42 AM',
-    category: 'Food & Dining',
-    items: [
-      { id: 'i-1', name: 'Avocado toast', priceCents: 1400 },
-      { id: 'i-2', name: 'Cappuccino', priceCents: 650 },
-      { id: 'i-3', name: 'Banana pancakes', priceCents: 800 },
-    ],
-    totalCents: 2850,
-    createdAt: Date.now() - 1000 * 60 * 120,
-  },
-  {
-    id: 'exp-2',
-    merchantName: 'Keells Super',
-    date: 'Nov 25, 2026',
-    timestampLabel: 'Yesterday, 6:18 PM',
-    category: 'Groceries',
-    items: [
-      { id: 'i-4', name: 'Weekly Groceries', priceCents: 6420 },
-    ],
-    totalCents: 6420,
-    createdAt: Date.now() - 1000 * 60 * 60 * 24,
-  },
-  {
-    id: 'exp-3',
-    merchantName: 'Uber',
-    date: 'Nov 22, 2026',
-    timestampLabel: 'Nov 22, 2026',
-    category: 'Transport',
-    items: [
-      { id: 'i-5', name: 'City Ride', priceCents: 1280 },
-    ],
-    totalCents: 1280,
-    createdAt: Date.now() - 1000 * 60 * 60 * 96,
-  },
-  {
-    id: 'exp-4',
-    merchantName: 'The Good Market',
-    date: 'Nov 21, 2026',
-    timestampLabel: 'Nov 21, 2026',
-    category: 'Shopping',
-    items: [
-      { id: 'i-6', name: 'Artisan Goods', priceCents: 3500 },
-    ],
-    totalCents: 3500,
-    createdAt: Date.now() - 1000 * 60 * 60 * 120,
-  },
-];
-
 interface AddExpenseInput {
   merchantName: string;
   date: string;
@@ -92,7 +39,7 @@ function formatSavedTimestamp(dateStr: string): string {
 }
 
 export function ExpenseProvider({ children }: { children: React.ReactNode }) {
-  const [expenses, setExpenses] = useState<Expense[]>(INITIAL_EXPENSES);
+  const [expenses, setExpenses] = useState<Expense[]>([]);
   const [lastSavedMessage, setLastSavedMessage] = useState<string | null>(null);
 
   const addExpense = useCallback((input: AddExpenseInput): Expense => {

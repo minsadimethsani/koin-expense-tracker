@@ -1,7 +1,7 @@
 import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Camera, Image as ImageIcon, Sparkles, X } from 'lucide-react-native';
-import { SAMPLE_RECEIPT_PRESETS, SampleReceiptPreset } from '../services/receiptExtractor';
+import { SAMPLE_RECEIPT_PRESETS, SampleReceiptOption } from '../services/receiptExtractor';
 import { COLORS, RADII, SPACING } from '../theme/tokens';
 import { CategoryBadge } from './CategoryBadge';
 
@@ -9,7 +9,7 @@ interface SampleReceiptModalProps {
   visible: boolean;
   onCamera: () => void;
   onGallery: () => void;
-  onSelectPreset: (preset: SampleReceiptPreset) => void;
+  onSelectPreset: (preset: SampleReceiptOption) => void;
   onClose: () => void;
 }
 
@@ -64,7 +64,7 @@ export function SampleReceiptModal({
           <View style={styles.presetList}>
             {SAMPLE_RECEIPT_PRESETS.map((preset) => (
               <Pressable
-                key={preset.id}
+                key={preset.sampleType}
                 style={({ pressed }) => [styles.presetRow, pressed && styles.pressed]}
                 onPress={() => {
                   onClose();
@@ -76,7 +76,9 @@ export function SampleReceiptModal({
                   <Text style={styles.presetTitle}>{preset.label}</Text>
                   <Text style={styles.presetSub}>{preset.subtitle}</Text>
                 </View>
-                <Text style={styles.useText}>Scan</Text>
+                <Text style={styles.useText}>
+                  {preset.sampleType === 'invalid-photo' ? 'Test' : 'Scan'}
+                </Text>
               </Pressable>
             ))}
           </View>

@@ -16,7 +16,12 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.RECORD_AUDIO"
+      ],
+      "package": "com.minsadimethsani.koinexpensetracker"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -29,6 +34,17 @@
           "cameraPermission": "Koin needs access to your camera so you can snap photos of your receipts."
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "bdef7fc2-48f4-426b-a263-a6f55ff41b22"
+      }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/bdef7fc2-48f4-426b-a263-a6f55ff41b22"
+    }
   }
 }

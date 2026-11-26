@@ -130,41 +130,46 @@ export function ReviewReceiptScreen() {
   };
 
   const handleConfirmAndSave = () => {
+    const missingFields: string[] = [];
+
     if (!merchantName.trim()) {
-      setValidationError('Please enter a merchant name before saving.');
-      merchantInputRef.current?.focus();
-      scrollViewRef.current?.scrollTo({ y: 0, animated: true });
-      return;
+      missingFields.push('Merchant Name');
+    }
+    if (!date.trim()) {
+      missingFields.push('Date');
+    }
+    if (!category) {
+      missingFields.push('Category');
     }
 
-    if (items.length === 0) {
-      setValidationError('Please add at least one line item.');
-      return;
-    }
-
-    const hasEmptyItemName = items.some((item) => !item.name.trim());
-    if (hasEmptyItemName) {
-      setValidationError('Every line item needs a name.');
-      return;
-    }
-
-    const hasInvalidPrice = items.some((item) => {
-      const parsed = parseCurrencyToCents(item.priceText);
-      return parsed === null || parsed < 0;
-    });
-    if (hasInvalidPrice) {
-      setValidationError('Please enter a valid non-negative price for all items.');
-      return;
+    const hasMissingLineItems =
+      items.length === 0 ||
+      items.some((item) => {
+        const parsed = parseCurrencyToCents(item.priceText);
+        return !item.name.trim() || !item.priceText.trim() || parsed === null || parsed < 0;
+      });
+    if (hasMissingLineItems) {
+      missingFields.push('Line Items (name & price)');
     }
 
     if (totalCents <= 0) {
-      setValidationError('Total amount must be greater than $0.00.');
+      missingFields.push('Total Amount');
+    }
+
+    if (missingFields.length > 0) {
+      setValidationError(
+        `Please fill in the missing details: ${missingFields.join(', ')}.`
+      );
+      if (!merchantName.trim()) {
+        merchantInputRef.current?.focus();
+      }
+      scrollViewRef.current?.scrollTo({ y: 0, animated: true });
       return;
     }
 
     addExpense({
       merchantName: merchantName.trim(),
-      date: date.trim() || 'Today',
+      date: date.trim(),
       category,
       items: items.map(({ id, name, priceCents }) => ({
         id,
