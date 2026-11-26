@@ -20,6 +20,15 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Koin needs access to your photo library so you can upload receipt images.",
+          "cameraPermission": "Koin needs access to your camera so you can snap photos of your receipts."
+        }
+      ]
+    ]
   }
 }
